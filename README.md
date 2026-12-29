@@ -29,7 +29,7 @@ Abra http://localhost:3400. Sem SMTP, os códigos enviados por e-mail aparecem n
 ## Transformar em um produto
 
 1. `pnpm run setup --name "Meu Produto"` troca o nome em `packages/shared/src/brand.ts`, no `package.json` e no `docker-compose.yml`. Ajuste a `description` de `brand.ts` à mão.
-2. Troque o símbolo e o ícone em `apps/web/public/brand/`. As cores ficam em `packages/ui-tokens/src/palette.ts`. A fonte FT Polar é comercial e não vai no Git: se a sua licença cobre o novo produto, copie os três arquivos `.woff2` para `apps/web/public/fonts/ft-polar/`; sem eles, a web usa Inter.
+2. Troque o símbolo e o ícone em `apps/web/public/brand/`. As cores ficam em `packages/ui-tokens/src/palette.ts`. A fonte FT Polar (`apps/web/public/fonts/`) é comercial: confira se a sua licença cobre o novo produto ou troque a família em `apps/web/src/app/layout.tsx`.
 3. Apague `TEMPLATE_DEMO` do `.env`. Sem ela, todas as telas do app pedem login. O selo "Template" ao lado do símbolo está em `apps/web/src/components/layout/sidebar.tsx` e `apps/web/src/components/design-system/shell.tsx`.
 4. Apague as telas de exemplo:
    - em `apps/web/src/app/(app)/`: `board`, `groups`, `inbox`, `insights`, `records` e `tasks`; refaça `home`;

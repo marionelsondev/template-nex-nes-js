@@ -22,7 +22,7 @@ A opção Auto acompanha a preferência do sistema por CSS. Claro e Escuro usam 
 O corpo usa FT Polar a 13 px, peso 400 e altura de linha de 1,4. No telefone as mesmas classes têm
 outros tamanhos (`phoneTypeScale`, em `typography.ts`): o corpo passa a 15 px. Os trechos de código usam Space Mono.
 A aplicação serve os arquivos da própria origem: `FTPolar-Regular.woff2`, `FTPolar-Medium.woff2` e
-`FTPolar-Bold.woff2`, em `apps/web/public/fonts/ft-polar/`. A fonte é comercial, então eles não vão no Git: copie-os antes do build.
+`FTPolar-Bold.woff2`, em `apps/web/public/fonts/ft-polar/`. Eles vão no Git e na imagem de produção.
 Sem esses arquivos, a web usa as fontes instaladas e Inter como reserva.
 
 ## Uso

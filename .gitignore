@@ -17,5 +17,3 @@ next-env.d.ts
 .data/
 # Prisma client, made by `prisma generate`
 apps/api/src/generated/
-# commercial font: each project adds the files it has a license for
-apps/web/public/fonts/ft-polar/
