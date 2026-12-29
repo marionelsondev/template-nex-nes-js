@@ -12,7 +12,11 @@ test('keeps the chosen theme after a reload', async ({ page }) => {
     ['Claro', 'light'],
   ] as const) {
     await page.getByRole('button', { name: 'Menu da conta' }).click();
-    await page.getByRole('radio', { name }).check();
+    // Not `check()`, which wants the mark at once: it comes with the theme, after the view transition
+    // captures the previous one.
+    const option = page.getByRole('radio', { name });
+    await option.click();
+    await expect(option).toBeChecked();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
