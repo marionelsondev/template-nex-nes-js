@@ -24,7 +24,7 @@
     "next": "catalog:",
     "radix-ui": "1.8.1",
     "react": "catalog:",
-    "react-day-picker": "9.14.0",
+    "react-day-picker": "10.0.3",
     "react-dom": "catalog:",
     "react-is": "19.3.1",
     "recharts": "3.10.1",
