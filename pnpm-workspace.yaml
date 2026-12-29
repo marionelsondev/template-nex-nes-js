@@ -23,7 +23,7 @@ minimumReleaseAge: 20160
 
 # Versions shared by the packages.
 catalog:
-  typescript: 6.0.3
+  typescript: 7.0.2
   zod: 4.6.7
   eslint: 10.13.0
   typescript-eslint: 8.72.1
