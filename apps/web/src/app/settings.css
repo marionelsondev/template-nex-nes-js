@@ -1,0 +1,39 @@
+@layer utilities {
+  .settings-page {
+    @apply flex min-w-0 flex-col gap-4;
+  }
+
+  .settings-page > header > h1 {
+    @apply text-ink flex min-h-[42px] items-center text-[20px] leading-[26px] font-semibold;
+  }
+
+  .settings-page > header > p {
+    @apply text-ink-tertiary -mt-1 pb-4 text-sm leading-5;
+  }
+
+  .settings-content [data-slot='settings-body'] [data-slot='input'] {
+    @apply h-10 rounded-md shadow-none;
+  }
+
+  .settings-content
+    [data-slot='settings-body']
+    [data-slot='input']:not(:focus-visible, [aria-invalid='true']) {
+    @apply border-line-normal;
+  }
+
+  .settings-content [data-slot='settings-body'] form [data-slot='button'][data-size='lg'] {
+    @apply h-10;
+  }
+
+  .settings-content [data-slot='table-head'] {
+    @apply text-ink-tertiary h-10 font-medium;
+  }
+
+  .settings-content [data-slot='table-cell'] {
+    @apply h-16;
+  }
+
+  .settings-content :is([data-slot='table-head'], [data-slot='table-cell']) {
+    @apply border-r-0 first:pl-5 last:pr-5;
+  }
+}

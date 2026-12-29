@@ -1,0 +1,40 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Which dependencies may run a build script. Anything not listed is refused.
+allowBuilds:
+  '@embedded-postgres/darwin-arm64': true
+  '@embedded-postgres/darwin-x64': true
+  '@embedded-postgres/linux-arm': true
+  '@embedded-postgres/linux-arm64': true
+  '@embedded-postgres/linux-ia32': true
+  '@embedded-postgres/linux-ppc64': true
+  '@embedded-postgres/linux-x64': true
+  '@embedded-postgres/windows-x64': true
+  '@parcel/watcher': false
+  '@prisma/engines': true
+  prisma: true
+
+# A package version published less than two weeks ago is not installed: most hijacked releases are
+# found and removed within days.
+minimumReleaseAge: 20160
+
+# Versions shared by the packages.
+catalog:
+  typescript: 6.0.3
+  zod: 4.6.7
+  eslint: 10.13.0
+  typescript-eslint: 8.72.1
+  prettier: 3.9.10
+  '@eslint/js': 10.0.1
+  globals: 17.13.0
+  eslint-config-prettier: 10.1.8
+  vitest: 4.1.12
+  '@types/node': 24.19.2
+  '@types/react': 19.3.0
+  '@types/react-dom': 19.3.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  next: 16.4.6

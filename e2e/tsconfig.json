@@ -1,0 +1,12 @@
+{
+  "extends": "@app/config/tsconfig/library.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["playwright.config.ts", "support", "tests"]
+}

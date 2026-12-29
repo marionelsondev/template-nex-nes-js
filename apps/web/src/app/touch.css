@@ -1,0 +1,73 @@
+/*
+ * The screens under a finger: everything that answers to a touch has at
+ * least 40 px. With the mouse nothing changes. `phone.css` has what only a narrow window needs.
+ */
+:root {
+  /* A line of a table with its border, and one of the tasks. `tables` count with them in lines.ts, the board in board-card.tsx. */
+  --table-row: 37px;
+  --task-row: 36px;
+  /* A property in a card of a board. */
+  --card-row: 32px;
+
+  @media (pointer: coarse) {
+    --table-row: 41px;
+    --task-row: 40px;
+    --card-row: 40px;
+  }
+}
+
+@media (pointer: coarse) {
+  /* What is in a menu or in a list of choices grows, or one item would cover the next. */
+  :is(
+    [role^='menuitem'],
+    [role='option'],
+    [cmdk-item],
+    aside nav a,
+    aside nav button[aria-expanded]
+  ) {
+    min-height: 40px;
+  }
+  [data-radix-popper-content-wrapper] :is(li, button:not([class^='size-'], [class*=' size-'])) {
+    min-height: 40px;
+  }
+  [data-slot='button'] {
+    min-height: 40px;
+
+    &[data-size^='icon'] {
+      min-width: 40px;
+    }
+  }
+  /* Only the end of a long name is cut, not the space around it. `clip` alone would not let it shrink. */
+  :is(a, button).truncate {
+    min-width: 0;
+    overflow: clip visible;
+  }
+  /* Inside a sentence nothing can move: the space of a link goes over the lines beside it. */
+  :is(.rich-text, .linked-text) a {
+    padding-block: 11px;
+  }
+}
+
+/* The other buttons keep their size and answer around it. In a layer: the classes have the last word. */
+@layer base {
+  @media (pointer: coarse) {
+    /* Not the ones whose area already covers what is around them, nor the links of a text. */
+    :is(button, summary, [role='tab'], a[href], label:has(> [type='radio'])):not(
+      [class*='before:'],
+      [class*='after:absolute'],
+      :is(.rich-text, .linked-text) a
+    ) {
+      position: relative;
+
+      &::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 40px);
+        height: max(100%, 40px);
+        transform: translate(-50%, -50%);
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+/* Below the cards in both themes: they are the lighter ones. In the lanes, each piece of a column. */
+.board-ground {
+  background: light-dark(var(--color-surface-canvas), var(--color-surface));
+}
+.board-column {
+  isolation: isolate;
+}
+.board-lanes > :last-child .board-cell {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.board-column,
+.board-cell {
+  width: var(--board-width);
+  flex-shrink: 0;
+}
+/* The columns share the window, as far as they can be read. */
+.board-fit :is(.board-column, .board-cell) {
+  width: auto;
+  min-width: 150px;
+  max-width: 300px;
+  flex: 1 1 0;
+}
+/* A card out of sight costs nothing. While it has the focus or a refusal, what floats may go over the edge. */
+.board-card:not(:focus-within, :has([role='alert'])) {
+  content-visibility: auto;
+}
+/* The card in the place it would take. */
+.board-card[data-dragged] {
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+}
+/* Its picture, raised, under the pointer. */
+.board-card[data-raised] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  margin: 0;
+  box-shadow: var(--shadow-dialog);
+  opacity: 0.9;
+  pointer-events: none;
+  will-change: transform;
+  content-visibility: visible;
+  cursor: grabbing;
+}

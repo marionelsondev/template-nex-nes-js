@@ -1,0 +1,21 @@
+node_modules/
+.pnpm-store/
+.turbo/
+.next/
+dist/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+# local database of `pnpm db`
+.data/
+# Prisma client, made by `prisma generate`
+apps/api/src/generated/
+# commercial font: each project adds the files it has a license for
+apps/web/public/fonts/ft-polar/

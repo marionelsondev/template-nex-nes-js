@@ -1,0 +1,288 @@
+/*
+ * A narrow window, or the telephone. Outside the layers on purpose: it has the last word over the utility
+ * classes of the components.
+ *
+ * Dialogs, menus, selectors and popovers all become a sheet that comes up from the bottom, within reach
+ * of the thumb.
+ */
+
+@keyframes phone-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes phone-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes phone-veil-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes phone-veil-out {
+  to {
+    opacity: 0;
+  }
+}
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  @variant phone {
+    --sheet-in: 320ms cubic-bezier(0.22, 0.8, 0.25, 1);
+    --sheet-out: 200ms cubic-bezier(0.4, 0, 0.9, 0.6);
+
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+
+    &
+      :is(a, button, label, summary, [role='button'], [role='tab'], [role^='menuitem']):not(
+        .touch-none
+      ) {
+      touch-action: manipulation;
+    }
+
+    /* With less than 16 px the iPhone zooms the page into the field. */
+    &
+      :is(
+        textarea,
+        select,
+        [contenteditable='true'],
+        input:not([type='checkbox'], [type='radio'])
+      ) {
+      font-size: 1rem;
+      line-height: 1.5;
+      /* Shown together with its label and what is said below it. */
+      scroll-margin-block: 40px 56px;
+    }
+
+    /* Hints only make sense with a pointer that hovers. */
+    & [data-slot='tooltip-content'] {
+      display: none;
+    }
+
+    /* Controls the finger can hit. */
+    & [data-slot='button']:is([data-size='default'], [data-size='sm'], [data-size='lg']) {
+      min-height: 44px;
+      padding-inline: 16px;
+    }
+    & [data-slot='button']:is([data-size='icon'], [data-size='icon-sm'], [data-size='icon-lg']) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    & :is([data-slot='input'], [data-slot='select-trigger']) {
+      min-height: 48px;
+      border-radius: 12px;
+      padding-inline: 14px;
+    }
+    & [data-slot='textarea'] {
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    & :is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay']) {
+      animation-duration: 240ms;
+    }
+
+    & :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']) {
+      inset: auto 0 0;
+      width: 100%;
+      max-width: none;
+      height: auto;
+      max-height: calc(100dvh - var(--safe-top) - 10px);
+      border-radius: 24px 24px 0 0;
+      padding-top: 18px;
+      padding-bottom: max(var(--safe-bottom), 8px);
+      translate: 0 0;
+      animation: phone-sheet-in var(--sheet-in);
+    }
+    & [data-radix-popper-content-wrapper]:has(> :not([data-slot='tooltip-content'])) {
+      /* What the popper calculates in line: here nothing hangs from the trigger. */
+      --radix-popper-available-width: 100vw !important;
+      --radix-popper-available-height: 88dvh !important;
+      --radix-popper-anchor-width: 100% !important;
+      position: fixed !important;
+      inset: 0 !important;
+      min-width: 0 !important;
+      transform: none !important;
+      display: flex;
+      align-items: flex-end;
+    }
+    & [data-radix-popper-content-wrapper]:has(> :not([data-slot='tooltip-content']))::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background-color: var(--color-scrim);
+      animation: phone-veil-in 240ms ease-out;
+    }
+    /* Until it is placed, it would show a frame of the sheet already open. */
+    & [data-radix-popper-content-wrapper][style*='-200%'] {
+      visibility: hidden;
+    }
+    & [data-radix-popper-content-wrapper]:has(> [data-state='closed'])::before {
+      animation: phone-veil-out 200ms ease-in forwards;
+    }
+    & [data-radix-popper-content-wrapper] > :not([data-slot='tooltip-content']) {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      max-height: calc(100dvh - var(--safe-top) - 24px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-width: 0;
+      border-radius: 24px 24px 0 0;
+      padding-top: 22px;
+      padding-bottom: calc(var(--safe-bottom) + 10px);
+      background-color: var(--color-elevated);
+      box-shadow: var(--shadow-dialog);
+      translate: 0 0;
+      animation: phone-sheet-in var(--sheet-in);
+    }
+
+    & :is([data-slot='dialog-content'], [data-slot='alert-dialog-content'])[data-state='closed'],
+    & [data-radix-popper-content-wrapper] > [data-state='closed'] {
+      animation: phone-sheet-out var(--sheet-out) forwards;
+    }
+    /* The handle of a sheet. */
+    & :is([data-slot='dialog-content'], [data-slot='alert-dialog-content'])::before,
+    & [data-radix-popper-content-wrapper] > :not([data-slot='tooltip-content'])::before {
+      content: '';
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      z-index: 1;
+      width: 36px;
+      height: 4px;
+      margin-left: -18px;
+      border-radius: 999px;
+      background: var(--color-line-strong);
+    }
+
+    & [data-slot='dialog-header'] {
+      height: auto;
+      min-height: 48px;
+      border-bottom-width: 0;
+      padding-inline: 20px 56px;
+    }
+    & [data-slot='dialog-title'] {
+      font-size: 1.125rem;
+    }
+    & [data-slot='dialog-content'] > [data-slot='dialog-close'] {
+      top: 18px;
+      right: 11px;
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      background-color: var(--color-floating);
+      color: var(--color-ink);
+      opacity: 1;
+    }
+    & [data-slot='dialog-content'] > [data-slot='dialog-close']::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+    }
+    & [data-slot='dialog-content'] > [data-slot='dialog-close'] svg {
+      width: 18px;
+      height: 18px;
+    }
+    & [data-slot='dialog-footer'] {
+      height: auto;
+      gap: 10px;
+      border-top-width: 0;
+      padding: 12px 20px 8px;
+    }
+    & [data-slot='dialog-footer'] > [data-slot='button'],
+    & [data-slot='alert-dialog-footer'] > button {
+      flex: 1 1 0;
+      min-height: 50px;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    & [data-slot='alert-dialog-content'] {
+      gap: 20px;
+      padding: 30px 20px max(var(--safe-bottom), 16px);
+    }
+    & [data-slot='alert-dialog-header'] {
+      place-items: start;
+      text-align: left;
+    }
+    & [data-slot='alert-dialog-title'] {
+      font-size: 1.125rem;
+    }
+    & [data-slot='alert-dialog-description'] {
+      font-size: 0.9375rem;
+      line-height: 1.45;
+    }
+
+    /* The lines of a menu or of a selector. */
+    & :is([data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content']) {
+      padding-inline: 8px;
+    }
+    &
+      :is([data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'])
+      > [role^='menuitem'],
+    &
+      :is([data-slot='dropdown-menu-group'], [data-slot='dropdown-menu-radio-group'])
+      > [role^='menuitem'],
+    & [data-slot='select-content'] [role='option'],
+    & [data-slot='command'] [cmdk-item] {
+      min-height: 50px;
+      gap: 12px;
+      border-radius: 12px;
+      padding-inline-start: 12px;
+      font-size: 1rem;
+    }
+    &
+      :is([data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'])
+      > [role^='menuitem']
+      > svg:first-child {
+      width: 20px;
+      height: 20px;
+    }
+    & [data-slot='command-list'] {
+      max-height: none;
+    }
+
+    & [data-slot='toast'] {
+      right: 16px;
+      bottom: calc(var(--safe-bottom) + 16px);
+      left: 16px;
+      gap: 16px;
+      width: auto;
+      min-height: 52px;
+      padding: 4px 16px;
+      border-radius: 12px;
+    }
+    & [data-slot='toast'] :is(a, button) {
+      display: grid;
+      flex-shrink: 0;
+      align-items: center;
+      height: 44px;
+      margin-right: -8px;
+      padding-inline: 8px;
+      color: inherit;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      background: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      --sheet-in: 1ms;
+      --sheet-out: 1ms;
+
+      & :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']),
+      & [data-radix-popper-content-wrapper] > * {
+        transition: none;
+      }
+    }
+  }
+}

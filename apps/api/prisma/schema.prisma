@@ -1,0 +1,374 @@
+// Two groups of tables, read by two database roles (docs/multi-tenant.md):
+//
+//   Authentication (role app_auth): credentials, sessions, OAuth. The role of the business code
+//   (app_runtime) has no permission to read them, so an SQL injection there finds no secret.
+//   Tenant data (role app_runtime): every table has tenant_id and row level security.
+//
+// A new business table: tenantId here, and in its migration `SELECT enable_tenant_rls('table')`,
+// which turns RLS on and grants access. Without that call the API cannot even read the table.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// --- People and authentication ---------------------------------------------------------------------
+
+model User {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  /// Always in lower case. An account only exists with a confirmed address.
+  email      String    @unique
+  name       String
+  disabledAt DateTime? @map("disabled_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships   Membership[]
+  password      PasswordCredential?
+  identities    ExternalIdentity[]
+  totp          TotpCredential?
+  recoveryCodes RecoveryCode[]
+  sessions      Session[]
+  flows         AuthFlow[]
+  grants        OAuthGrant[]
+
+  @@map("users")
+}
+
+model PasswordCredential {
+  userId    String   @id @map("user_id") @db.Uuid
+  /// Argon2id of HMAC(pepper, password), in the PHC format.
+  hash      String
+  changedAt DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_credentials")
+}
+
+/// An account of an OpenID Connect provider. The tokens of the provider are never stored.
+model ExternalIdentity {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  provider   String
+  issuer     String
+  subject    String
+  email      String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([issuer, subject])
+  @@unique([userId, provider])
+  @@map("external_identities")
+}
+
+model TotpCredential {
+  userId      String    @id @map("user_id") @db.Uuid
+  /// AES-256-GCM.
+  secret      String
+  /// Null while the first code was not confirmed: it does not protect the account yet.
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  /// Last time step accepted: a code never works twice.
+  lastStep    BigInt    @default(0) @map("last_step")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("totp_credentials")
+}
+
+model RecoveryCode {
+  id       String    @id @default(uuid(7)) @db.Uuid
+  userId   String    @map("user_id") @db.Uuid
+  codeHash String    @unique @map("code_hash")
+  usedAt   DateTime? @map("used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
+}
+
+model Session {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  /// SHA-256 of the token. The token itself exists only in the cookie.
+  tokenHash       String    @unique @map("token_hash")
+  userId          String    @map("user_id") @db.Uuid
+  activeTenantId  String?   @map("active_tenant_id") @db.Uuid
+  /// How the person proved who they are: pwd, fed, otp, recovery.
+  methods         String[]
+  authenticatedAt DateTime  @map("authenticated_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt      DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  /// Absolute limit: use does not extend it.
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
+  ip              String?
+  userAgent       String?   @map("user_agent")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// A sign-up, sign-in or reset half way, tied to the browser that started it by a cookie.
+model AuthFlow {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  kind       String
+  secretHash String    @unique @map("secret_hash")
+  userId     String?   @map("user_id") @db.Uuid
+  /// AES-256-GCM of what the next step needs.
+  payload    String
+  codeHash   String?   @map("code_hash")
+  attempts   Int       @default(0)
+  codeSentAt DateTime? @map("code_sent_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("auth_flows")
+}
+
+model RateLimit {
+  /// HMAC of the rule and of whom it counts: no address nor e-mail is kept in clear.
+  key       String   @id
+  count     Int
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("rate_limits")
+}
+
+/// Append only: the role of the API may insert and read, never change.
+model SecurityEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  type      String
+  userId    String?  @map("user_id") @db.Uuid
+  tenantRef String?  @map("tenant_id_ref") @db.Uuid
+  ip        String?
+  userAgent String?  @map("user_agent")
+  details   Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+  @@map("security_events")
+}
+
+// --- OAuth 2.0 authorization server ------------------------------------------------------------------
+
+model OAuthClient {
+  id           String    @id @default(uuid(4)) @db.Uuid
+  /// The tenant that registered it, and the only one it reaches.
+  ownerId      String    @map("owner_tenant_id") @db.Uuid
+  name         String
+  /// none (public) or client_secret_basic.
+  authMethod   String    @map("auth_method")
+  secretHash   String?   @map("secret_hash")
+  redirectUris String[]  @map("redirect_uris")
+  scopes       String[]
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  disabledAt   DateTime? @map("disabled_at") @db.Timestamptz(3)
+
+  owner    Tenant         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  requests OAuthRequest[]
+  grants   OAuthGrant[]
+
+  @@index([ownerId])
+  @@map("oauth_clients")
+}
+
+/// What was pushed (RFC 9126) and then waits for the decision of the person.
+model OAuthRequest {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  /// Hash of the `request_uri` before the browser arrives, and of the consent address after.
+  handleHash    String    @unique @map("handle_hash")
+  stage         String
+  clientId      String    @map("client_id") @db.Uuid
+  redirectUri   String    @map("redirect_uri")
+  scopes        String[]
+  state         String?
+  codeChallenge String    @map("code_challenge")
+  dpopJkt       String?   @map("dpop_jkt")
+  /// Who opened the consent screen: nobody else decides it.
+  userId        String?   @map("user_id") @db.Uuid
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt    DateTime? @map("consumed_at") @db.Timestamptz(3)
+
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("oauth_requests")
+}
+
+/// One authorization given by a person to an application. Revoking it ends all of its tokens.
+model OAuthGrant {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  clientId      String    @map("client_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  grantedFor    String    @map("granted_tenant_id") @db.Uuid
+  scopes        String[]
+  /// Whether the session that authorized it had used two steps.
+  secondFactor  Boolean   @default(false) @map("second_factor")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt    DateTime? @map("last_used_at") @db.Timestamptz(3)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?   @map("revoked_reason")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  client OAuthClient  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  codes  OAuthCode[]
+  tokens OAuthToken[]
+
+  @@index([userId])
+  @@index([clientId])
+  @@map("oauth_grants")
+}
+
+model OAuthCode {
+  codeHash      String    @id @map("code_hash")
+  grantId       String    @map("grant_id") @db.Uuid
+  redirectUri   String    @map("redirect_uri")
+  codeChallenge String    @map("code_challenge")
+  dpopJkt       String?   @map("dpop_jkt")
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt    DateTime? @map("consumed_at") @db.Timestamptz(3)
+
+  grant OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+  @@map("oauth_codes")
+}
+
+/// Opaque tokens, kept only as SHA-256.
+model OAuthToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  /// access or refresh.
+  kind      String
+  grantId   String    @map("grant_id") @db.Uuid
+  scopes    String[]
+  /// Thumbprint of the key of the application (DPoP, RFC 9449).
+  dpopJkt   String    @map("dpop_jkt")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// A refresh token works once. Used again, it ends the grant.
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+
+  grant OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+  @@index([expiresAt])
+  @@map("oauth_tokens")
+}
+
+/// DPoP proofs already seen.
+model OAuthReplay {
+  hash      String   @id
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("oauth_replays")
+}
+
+// --- Tenants -------------------------------------------------------------------------------------------
+
+model Tenant {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  name       String
+  /// Only who signed in with a second factor reaches the data.
+  requireMfa Boolean  @default(false) @map("require_mfa")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships Membership[]
+  invitations Invitation[]
+  auditLogs   AuditLog[]
+  items       Item[]
+  apps        OAuthClient[]
+
+  @@map("tenants")
+}
+
+model Membership {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Invitation {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  email           String
+  role            String
+  tokenHash       String    @unique @map("token_hash")
+  invitedByUserId String    @map("invited_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt      DateTime? @map("accepted_at") @db.Timestamptz(3)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, email])
+  @@map("invitations")
+}
+
+/// What was done in the tenant and by whom. Append only.
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  /// The application that acted for the person, when it was one.
+  clientId    String?  @map("client_id") @db.Uuid
+  action      String
+  targetId    String?  @map("target_id")
+  details     Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@map("audit_logs")
+}
+
+// --- Example of a business module -----------------------------------------------------------------------
+
+model Item {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  title           String
+  status          String   @default("todo")
+  createdByUserId String?  @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@map("items")
+}

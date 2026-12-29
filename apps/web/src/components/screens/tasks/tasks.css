@@ -1,0 +1,102 @@
+/* The line of a task. Its height is fixed, so that one out of sight costs nothing. */
+.task-row {
+  height: var(--task-row);
+}
+.task-row:not(:focus-within) {
+  content-visibility: auto;
+}
+.task-line {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius-lg);
+}
+.task-check {
+  position: relative;
+  z-index: 1;
+}
+
+/* Completed: the five seconds of "Desfazer" fill the line. */
+.task-row[data-phase] > .task-line::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-surface-subtle);
+  animation: task-time 5s cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+}
+@keyframes task-time {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* What is around the title gives its place away. */
+.task-extra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  transition:
+    grid-template-columns 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 340ms ease;
+}
+.task-row[data-phase] .task-extra {
+  grid-template-columns: minmax(0, 0fr);
+  margin-inline-start: -8px;
+  opacity: 0;
+  pointer-events: none;
+}
+.task-row[data-phase] .task-extra > * {
+  overflow: hidden;
+}
+
+/* The line drawn over the title. */
+.task-strike {
+  position: relative;
+}
+.task-strike::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 0.75px);
+  right: 0;
+  left: 0;
+  height: 1.5px;
+  background: var(--color-ink-soft);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.task-row[data-phase] .task-strike::after {
+  transform: none;
+}
+.task-undo {
+  animation: task-undo 340ms 160ms ease-out both;
+}
+@keyframes task-undo {
+  from {
+    opacity: 0;
+  }
+}
+
+.task-row[data-phase='leaving'] {
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    height 320ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 320ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-row,
+  .task-row *,
+  .task-row *::before,
+  .task-row *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+}
